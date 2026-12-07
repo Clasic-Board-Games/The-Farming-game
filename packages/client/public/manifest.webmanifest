@@ -1,0 +1,31 @@
+{
+  "name": "Homestead Harvest",
+  "short_name": "Homestead Harvest",
+  "description": "Work a farm in Cottonwood Valley: plant, harvest, lease ridges and be the first farm worth $250,000.",
+  "start_url": "./#lobby",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#1f140c",
+  "theme_color": "#1f140c",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "scope": "./"
+}
