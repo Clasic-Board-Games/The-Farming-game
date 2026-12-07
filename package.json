@@ -1,0 +1,18 @@
+{
+  "name": "homestead-harvest",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Homestead Harvest: an online farming board game for family play, with bots at four levels",
+  "workspaces": ["packages/rules", "packages/server", "packages/launcher-mock", "packages/client"],
+  "scripts": {
+    "build": "npm run build -w @homestead/rules && npm run build -w @homestead/server && npm run build -w @homestead/launcher-mock && npm run build -w @homestead/client",
+    "test": "npm test -w @homestead/rules && npm test -w @homestead/server",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "dev": "npm run build -w @homestead/rules && concurrently -n launcher,server,client -c blue,green,magenta \"npm run dev -w @homestead/launcher-mock\" \"npm run dev -w @homestead/server\" \"npm run dev -w @homestead/client\""
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0",
+    "typescript": "^5.7.0"
+  },
+  "engines": { "node": ">=20" }
+}
