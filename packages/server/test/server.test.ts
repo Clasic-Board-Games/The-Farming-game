@@ -47,7 +47,10 @@ function client(name: string) {
   return c;
 }
 
-/** Plays whatever is asked of this seat, simply: roll, roll the harvest, close cards, pass on Aunt Opal, end the turn. */
+/** The first Sale Bill this seat can use right now, or -1. */
+const buyable = (v: any) => (v.hand ?? []).findIndex((h: any) => h?.ok);
+
+/** Plays whatever is asked of this seat, simply: roll, roll the harvest, close cards, pass on Aunt Opal, buy what it can afford, end the turn. */
 function autoplay(room: Room, onView?: (t: any) => void) {
   let key = '';
   room.onMessage('error', () => {});
@@ -60,9 +63,10 @@ function autoplay(room: Room, onView?: (t: any) => void) {
       : m?.type === 'harvest' && !m.rolled ? { t: 'harvest' }
         : m?.type === 'fate' && !m.applied && m.choice ? { t: 'aunt', yes: false }
           : ui.waitOk ? { t: 'ok' }
-            : ui.phase === 'act' ? { t: 'end' } : null;
+            : ui.phase === 'act' && buyable(v) >= 0 ? { t: 'buy', i: buyable(v) }
+              : ui.phase === 'act' ? { t: 'end' } : null;
     if (!a) return;
-    const k = JSON.stringify([a, ui.turnN, v.log.length, m?.type]);
+    const k = JSON.stringify([a, ui.turnN, v.log.at(-1)?.n, ui.flash?.id, m?.type]); // the view keeps only the last 40 log lines, so count by line number
     if (k === key) return;
     key = k;
     room.send('act', a);
