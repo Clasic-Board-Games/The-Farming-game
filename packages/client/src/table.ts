@@ -10,6 +10,7 @@ import { $, $$, ask, closeModal, esc, initials, toast } from './ui.js';
 import { voice } from './voice.js';
 import { bridge } from './launcher-bridge.js';
 import { av } from './launcher-av.js';
+import { turnAlerts } from './launcher-turn.js';
 
 let room: Room | null = null;
 let TI: TableInfo | null = null;
@@ -62,6 +63,7 @@ export async function enter(r: Room) {
 }
 
 export async function leave(goLobby = true) {
+  turnAlerts.report(null);
   const r = room;
   room = null; TI = null; forget(); bridge.setTable(null);
   await voice.leave();
@@ -78,6 +80,7 @@ export async function tryResume() {
 }
 
 function renderEmpty() {
+  turnAlerts.report(null);
   $('#empty').hidden = false; $('#waiting').hidden = true; $('#table').hidden = true;
   $('#game').classList.add('idle'); document.body.classList.remove('talk', 'ingame');
 }
@@ -166,9 +169,11 @@ function render() {
   const v = TI.view;
   $('#table').hidden = !v;
   $('#game').classList.toggle('idle', !v); document.body.classList.toggle('ingame', !!v);
-  if (!v) return;
+  if (!v) { turnAlerts.report(null); return; }
   ensureTpl();
   tpl!.render(vals(v));
+  const cur = v.players[v.turn], me = you();
+  turnAlerts.report(TI.status === 'playing' && !v.over && cur ? { key: `${v.year}:${v.turn}`, isMe: me !== null && v.turn === me, name: cur.name } : null);
   placeVideos();
   reportTable();
   scheduleFlash(v);
