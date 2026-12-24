@@ -11,6 +11,26 @@ import { voice } from './voice.js';
 import { bridge } from './launcher-bridge.js';
 import { av } from './launcher-av.js';
 import { turnAlerts } from './launcher-turn.js';
+import { dice, gameLook, onLooksChange, shade, styleTag, tableTheme, wantLooks } from './cosmetics.js';
+
+// ---- Locker looks: each farmer's Homestead tractor rides beside their pawn, the roller's dice, the host's table theme.
+const seatId = (i: number) => { const s = TI?.seats[i]; return s && !s.bot ? s.id : null; };
+const tractorCache = new Map<string, string>();
+function tractorUrl(body: string, trim: string): string {
+  const k = body + trim;
+  if (!tractorCache.has(k)) {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 46"><rect x="6" y="18" width="30" height="14" rx="3" fill="${body}" stroke="#1c0f07" stroke-width="2.5"/><path d="M30 6h14v14H30z" fill="${body}" stroke="#1c0f07" stroke-width="2.5"/><rect x="33" y="9" width="8" height="7" fill="#cfe9ff" stroke="#1c0f07" stroke-width="1.5"/><rect x="10" y="8" width="4" height="10" fill="#3a3a3a" stroke="#1c0f07" stroke-width="1.5"/><rect x="6" y="22" width="30" height="3" fill="${trim}"/><circle cx="14" cy="36" r="7" fill="#2b2b2b" stroke="#1c0f07" stroke-width="2"/><circle cx="14" cy="36" r="2.6" fill="${trim}"/><circle cx="42" cy="33" r="11" fill="#2b2b2b" stroke="#1c0f07" stroke-width="2.5"/><circle cx="42" cy="33" r="4.4" fill="${trim}"/></svg>`;
+    tractorCache.set(k, `url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}")`);
+  }
+  return tractorCache.get(k)!;
+}
+function lookCss(v: GameView) {
+  wantLooks(TI?.seats.filter(s => !s.bot).map(s => s.id) ?? []);
+  tableTheme(TI?.seats.find(s => s.host && !s.bot)?.id, (t, felt) => `div[style*="#6b4426,#3b2213 62%"] { background: radial-gradient(ellipse at 50% 55%, ${shade(felt, 0.1)}, ${shade(felt, -0.4)} 62%, ${shade(t.room, -0.6)}) !important; }`);
+  const d = dice(seatId(v.turn));
+  styleTag('fgDice', d ? `div[style*="#fffaf0,#e9dcc0"] { background: radial-gradient(circle at 35% 30%, ${shade(d.face, 0.25)}, ${d.face}) !important; border-color: ${d.edge} !important; }
+div[style*="#fffaf0,#e9dcc0"] > span { background: ${d.pip} !important; }` : null);
+}
 
 let room: Room | null = null;
 let TI: TableInfo | null = null;
@@ -199,6 +219,7 @@ function vals(v: GameView): Record<string, any> {
   const isMe = v.turn === me && !v.over;
   const sec = secAt(cur.pos);
   const Vv: Record<string, any> = {};
+  lookCss(v);
   for (let i = 0; i < SP.length; i++) Vv['sp' + i] = () => { ui.info = i; render(); };
 
   // ---- top bar
@@ -235,10 +256,11 @@ function vals(v: GameView): Record<string, any> {
     const k = counts[p.pos] = (counts[p.pos] ?? 0) + 1;
     const c = CXY[p.pos], ox = ((k - 1) % 2) * 44 - 22, oy = Math.floor((k - 1) / 2) * 40 - 18;
     const moving = ui2.moving && i === v.turn && motionOk();
+    const tl = gameLook(seatId(i)), tr = tl && tl.a.length >= 2 ? tractorUrl(String(tl.a[0]), String(tl.a[1])) : null;
     return {
       st: `position:absolute;left:${c[0] + ox}px;top:${c[1] + oy}px;width:0;height:0;transition:left .17s ease-out,top .17s ease-out;transform-style:preserve-3d;z-index:${10 + i}`,
       sh: 'position:absolute;left:-30px;top:-12px;width:60px;height:24px;border-radius:50%;background:rgba(30,15,5,.45)',
-      up: `position:absolute;left:-34px;top:-118px;width:68px;height:120px;transform-origin:50% 100%;transform:rotateX(-${g.TILT}deg);${moving ? 'animation:fgHop .19s ease-in-out infinite' : ''}`,
+      up: `position:absolute;left:-34px;top:-118px;width:${tr ? 112 : 68}px;height:120px;transform-origin:34px 100%;transform:rotateX(-${g.TILT}deg);${tr ? `background:${tr} no-repeat right bottom / 50px 38px;` : ''}${moving ? 'animation:fgHop .19s ease-in-out infinite' : ''}`,
       body: p.color,
     };
   });
@@ -485,3 +507,5 @@ export function initTable() {
   void $$;
   renderEmpty();
 }
+
+onLooksChange(() => { if (TI?.view) render(); });
