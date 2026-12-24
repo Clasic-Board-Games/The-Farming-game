@@ -12,6 +12,7 @@ import { bridge } from './launcher-bridge.js';
 import { av } from './launcher-av.js';
 import { turnAlerts } from './launcher-turn.js';
 import { dice, gameLook, onLooksChange, shade, styleTag, tableTheme, wantLooks } from './cosmetics.js';
+import { rankDelta, rankTag } from './rank-badge.js';
 
 // ---- Locker looks: each farmer's Homestead tractor rides beside their pawn, the roller's dice, the host's table theme.
 const seatId = (i: number) => { const s = TI?.seats[i]; return s && !s.bot ? s.id : null; };
@@ -393,13 +394,14 @@ function vals(v: GameView): Record<string, any> {
     Vv.winner = v.winner === me ? 'You win!' : `${w?.name ?? ''} wins!`;
     Vv.winnerColor = `color:${w?.color ?? '#2b1a0f'}`;
     Vv.overReason = v.endReason;
-    const delta = (seat: number) => { const pid = result?.seats?.find((s: any) => s.seat === seat)?.playerId; const r = ratings?.ratings?.find((x: any) => x.playerId === pid); return r ? r.after - r.before : null; };
+    const pidOf = (seat: number) => { const x = TI!.seats[seat]; return x && !x.bot ? x.id : ''; };
+    const delta = (seat: number) => { const pid = result?.seats?.find((s: any) => s.seat === seat)?.playerId; const r = ratings?.ratings?.find((x: any) => x.playerId === pid); return rankDelta(r); };
     Vv.standings = v.final.map(fs => {
       const p = v.players[fs.seat], d = delta(fs.seat);
-      return { place: fs.place, name: (fs.seat === me ? 'You' : p.name) + (fs.out ? ' (went under)' : ''), net: money(fs.net), dot: `width:14px;height:14px;border-radius:50%;background:${p.color}`, delta: d === null ? '' : `${d >= 0 ? '+' : ''}${d}`, dstyle: `width:36px;text-align:right;font:800 12px Bitter,serif;color:${d === null ? '#7a4a28' : d >= 0 ? '#2f6b25' : '#9e2b1f'}` };
+      return { place: fs.place, pid: pidOf(fs.seat), name: (fs.seat === me ? 'You' : p.name) + (fs.out ? ' (went under)' : ''), net: money(fs.net), dot: `width:14px;height:14px;border-radius:50%;background:${p.color}`, delta: d === null ? '' : `${d >= 0 ? '+' : ''}${d}`, dstyle: `width:36px;text-align:right;font:800 12px Bitter,serif;color:${d === null ? '#7a4a28' : d >= 0 ? '#2f6b25' : '#9e2b1f'}` };
     });
     const humans = TI!.seats.filter(s => !s.bot).length;
-    Vv.overNote = !result ? '' : result.ranked ? (!ratings ? 'Sending the result to your launcher…' : ratings.ratings?.length ? 'Ratings updated by your launcher.' : humans < 2 ? 'Saved as a win or loss. Ratings only move when two or more people play.' : 'Saved by your launcher.') : 'Casual game: wins and losses count, ratings do not change.';
+    Vv.overNote = !result ? '' : result.ranked ? (!ratings ? 'Sending the result to your launcher…' : ratings.ratings?.length ? 'Ranks updated by your launcher.' : humans < 2 ? 'Saved as a win or loss. Ranks only move when two or more people play.' : 'Saved by your launcher.') : 'Casual game: wins and losses count, ranks do not change.';
   }
   Vv.isHost = !!TI!.seats[me]?.host;
   Vv.again = () => room?.send('rematch');
@@ -416,7 +418,7 @@ function camFor(v: GameView, i: number, me: number) {
   const talking = !!s && !s.bot && live ? voice.isTalking(s.id, mine) : false;
   const tag = s?.bot ? `${s.level ?? 'Bot'} bot` : s?.autopilot ? 'autopilot' : s && !s.connected ? 'away' : p.out ? 'went under' : '';
   return {
-    show: true, seat: String(i), name: p.name + (mine ? ' (you)' : ''), init: initials(p.name), nw: money(p.net),
+    show: true, seat: String(i), pid: s && !s.bot ? s.id : '', name: p.name + (mine ? ' (you)' : ''), init: initials(p.name), nw: money(p.net),
     frame: `position:absolute;inset:0;border-radius:14px;padding:7px;box-sizing:border-box;background:linear-gradient(145deg,#8a5a33,#4a2c16);border:3px solid #2b1a0f;box-shadow:0 10px 24px rgba(0,0,0,.45)${talking ? ',0 0 0 4px #9be37a' : ''}${i === v.turn ? `;outline:4px solid ${p.color};outline-offset:3px` : ''}${p.out ? ';filter:grayscale(1);opacity:.6' : ''}`,
     dot: `width:12px;height:12px;border-radius:50%;flex:none;background:${p.color}`,
     bar: `height:100%;border-radius:4px;background:${p.color};width:${Math.max(2, Math.min(100, p.net / v.goal * 100))}%`,
@@ -455,14 +457,14 @@ function renderWaiting() {
   const invited = bridge.invited(t.roomId, t.seats.map(s => s.id)).filter(i => i.status !== 'declined').length;
   const host = t.seats[t.you ?? -1]?.host;
   $('#wTitle').textContent = `${t.settings.name}: waiting for farmers`;
-  put('#wSeats', t.seats.map((s, i) => `<div class="seatrow"><span class="lb-who"><span class="dot ${s.connected ? '' : 'off'}"></span>${s.bot ? '' : bridge.avatarImg(s.id, s.name)}${esc(s.name)}${s.bot ? ` <span class="note">${s.level} bot</span>` : ''}${s.host ? ' <span class="tag">host</span>' : ''}</span>${host && s.bot ? `<button class="pm" data-rm="${i}">Remove</button>` : ''}</div>`).join('') +
+  put('#wSeats', t.seats.map((s, i) => `<div class="seatrow"><span class="lb-who"><span class="dot ${s.connected ? '' : 'off'}"></span>${s.bot ? '' : bridge.avatarImg(s.id, s.name) + rankTag(s.id)}${esc(s.name)}${s.bot ? ` <span class="note">${s.level} bot</span>` : ''}${s.host ? ' <span class="tag">host</span>' : ''}</span>${host && s.bot ? `<button class="pm" data-rm="${i}">Remove</button>` : ''}</div>`).join('') +
     bridge.invitedHtml(t.roomId, t.seats.map(s => s.id)) +
     Array.from({ length: Math.max(0, t.settings.players - t.seats.length - invited) }, () => '<div class="seatrow note">Open seat: a bot takes it if you start now</div>').join(''));
   $('#wRules').innerHTML = t.summary.slice(0, 5).map(x => `<li>${esc(x)}</li>`).join('');
   $('#wHost').hidden = !host;
   put('#wInvite', bridge.inviteButtonHtml('Invite family'));
   $('#wNote').textContent = host ? 'Family members can join from the lobby. Start now to fill empty seats with bots.' : 'Waiting for the host to start.';
-  $('#wRank').textContent = t.ladder ? 'Ranked on the Valley ladder. Ratings move only when two or more people play.' : `${GOALS[t.settings.goal].label} goal: casual, ratings do not change.`;
+  $('#wRank').textContent = t.ladder ? 'Ranked on the Valley ladder. Ranks move only when two or more people play.' : `${GOALS[t.settings.goal].label} goal: casual, ranks do not change.`;
 }
 
 /* ------------------------------------------------------------------ setup */
